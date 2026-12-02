@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+results/runs_smoke.json
+results/runs_pilot.json

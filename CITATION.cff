@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+title: "Physics Beats Hacks: Reinforcement Learning for Flappy Bird from First Principles"
+message: "If you use this codebase, benchmark, or trained agents, please cite it as below."
+type: software
+authors:
+  - family-names: Hegde
+    given-names: Vinayaka
+  - family-names: Porter
+    given-names: Brian
+  - family-names: Sasmal
+    given-names: Sanjana
+  - family-names: Huynh
+    given-names: Preston
+repository-code: "https://github.com/v1nayh3g/flappy-rl-first-principles"
+url: "https://v1nayh3g.github.io/flappy-rl-first-principles/"
+abstract: >-
+  A clean, pure-NumPy, first-principles study of why naive tabular reinforcement learning
+  fails in Flappy Bird (the 45 px flap trap, silent coasting tie-breaking prior, trace
+  collapse on zero-initialized tables, and 4D curse of dimensionality) and how two classic
+  fixes—asymmetric Tile Coding and replacing eligibility traces—reach 57.27/59 pipes (92%
+  cap hits) and 215.1-pipe endurance in 2,000 episodes across 10 seeds.
+keywords:
+  - reinforcement-learning
+  - flappy-bird
+  - q-learning
+  - sarsa
+  - tile-coding
+  - eligibility-traces
+  - gymnasium
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-01"

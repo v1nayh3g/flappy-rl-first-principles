@@ -1,0 +1,22 @@
+{
+  "title": "Physics Beats Hacks: Reinforcement Learning for Flappy Bird from First Principles",
+  "description": "Clean 5-file pure-NumPy RL study diagnosing four failure modes of tabular Q-learning in Flappy Bird from first-principles ballistics and solving them with asymmetric Tile Coding and replacing eligibility traces (57.27/59 pipes, 92% cap hits, 215.1 endurance across 10 seeds). Includes full raw benchmark JSON, trained checkpoints, auto-generated statistical tables, publication figures, and an interactive browser demo.",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "MIT",
+  "creators": [
+    {"name": "Hegde, Vinayaka"},
+    {"name": "Porter, Brian"},
+    {"name": "Sasmal, Sanjana"},
+    {"name": "Huynh, Preston"}
+  ],
+  "keywords": [
+    "reinforcement learning",
+    "Flappy Bird",
+    "Q-learning",
+    "SARSA",
+    "tile coding",
+    "eligibility traces",
+    "Gymnasium"
+  ]
+}

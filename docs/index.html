@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physics Beats Hacks — Flappy Bird RL from First Principles</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #263348;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --amber: #f59e0b;
+      --green: #10b981;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      text-align: center;
+      padding: 20px 0 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 30px;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: clamp(1.85rem, 4vw, 2.75rem); letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 12px; }
+    .subtitle { max-width: 720px; margin: 0 auto 18px; color: var(--muted); font-size: 1.02rem; }
+    .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); font-size: 13px; font-weight: 600;
+      padding: 7px 14px; border-radius: 8px; transition: border-color 0.15s;
+    }
+    .pill:hover { border-color: var(--accent); text-decoration: none; }
+    .pill.primary { background: var(--green); border-color: var(--green); color: #052e16; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 12px; margin-bottom: 30px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .kpi .num { font-size: 1.65rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .kpi .lbl { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+    section { margin-bottom: 38px; }
+    h2 { font-size: 1.35rem; margin-bottom: 6px; letter-spacing: -0.01em; }
+    .sec-sub { color: var(--muted); font-size: 0.94rem; margin-bottom: 16px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px;
+    }
+    .demo-grid {
+      display: grid; grid-template-columns: 310px 1fr; gap: 20px; align-items: start;
+    }
+    @media (max-width: 760px) { .demo-grid { grid-template-columns: 1fr; } }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    button {
+      background: var(--surface-2); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 13px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    button:hover { color: var(--text); border-color: var(--accent); }
+    button.active { background: var(--accent); color: #082f49; border-color: var(--accent); }
+
+    canvas { display: block; border-radius: 10px; border: 1px solid var(--border); }
+    #game-canvas { width: 288px; height: 452px; margin: 0 auto; cursor: pointer; background: #142036; }
+
+    .telemetry {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;
+    }
+    .stat-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 9px; padding: 10px 12px;
+    }
+    .stat-box .k { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-box .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+
+    .phys-controls {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; margin-top: 14px;
+    }
+    @media (max-width: 680px) { .phys-controls { grid-template-columns: 1fr; } }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .fig-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+    .fig-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .fig-card img { width: 100%; height: auto; border-radius: 8px; background: #fff; }
+    .fig-cap { font-size: 13px; color: var(--muted); margin-top: 10px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.highlight { background: rgba(16, 185, 129, 0.10); }
+    .scroll-x { overflow-x: auto; }
+
+    footer {
+      text-align: center; color: var(--muted); font-size: 13px;
+      padding-top: 24px; border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Open-Source RL Research · Pure NumPy · Zero Deep Learning</div>
+      <h1>Physics Beats Hacks</h1>
+      <p class="subtitle">
+        Why naive tabular RL fails at Flappy Bird—and how two classic Sutton &amp; Barto fixes
+        (asymmetric <strong>Tile Coding</strong> + <strong>Eligibility Traces</strong>) jump from
+        <strong>1.2</strong> to <strong>57.3 / 59 pipes</strong> (92% cap) and <strong>215-pipe endurance</strong>
+        in 2,000 episodes.
+      </p>
+      <div class="links">
+        <a class="pill primary" href="#live-agent">▶ Watch Live Trained AI</a>
+        <a class="pill" href="https://github.com/v1nayh3g/flappy-rl-first-principles" target="_blank">GitHub Repo</a>
+        <a class="pill" href="https://huggingface.co/v1nayh3g/flappy-rl-first-principles" target="_blank">Hugging Face Models</a>
+        <a class="pill" href="#results">10-Seed Benchmark</a>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="num" style="color:var(--green)">57.27 / 59</div><div class="lbl">Mean greedy pipes · 92% cap hits (10 seeds)</div></div>
+      <div class="kpi"><div class="num" style="color:var(--accent)">215.1 pipes</div><div class="lbl">Endurance test (4.25× Tabular Q · 2.65× Heuristic)</div></div>
+      <div class="kpi"><div class="num" style="color:var(--amber)">4.0k weights</div><div class="lbl">3× smaller &amp; 2.5× fewer episodes than Tabular Q</div></div>
+      <div class="kpi"><div class="num" style="color:var(--purple)">106× rescue</div><div class="lbl">4D Lookahead state: 0.53 → 56.36 pipes</div></div>
+    </div>
+
+    <!-- SECTION 1: LIVE REAL TRAINED AGENT -->
+    <section id="live-agent">
+      <h2>1. Watch the Real Trained Agent Fly (Live in Your Browser)</h2>
+      <p class="sec-sub">
+        Running the exact exported weights of <code>tile_sarsa_3d_seed0.pkl</code> (47 KB JSON, zero server)
+        on the exact Python environment physics. Switch controllers—or click/press <strong>Space</strong> to play yourself!
+      </p>
+      <div class="card demo-grid">
+        <div>
+          <canvas id="game-canvas" width="288" height="452"></canvas>
+        </div>
+        <div>
+          <div class="btn-row">
+            <button id="ctrl-ai" class="active">Tile SARSA(λ) AI</button>
+            <button id="ctrl-heur">Physics Heuristic</button>
+            <button id="ctrl-human">Play Yourself (Space/Click)</button>
+            <button id="ctrl-reset">Reset</button>
+          </div>
+          <p id="ctrl-desc" style="font-size:13.5px; color:var(--muted); margin-bottom:12px;">
+            <strong>Real trained Tile-Coded SARSA(λ) weights:</strong> 8 asymmetric overlapping tilings over
+            <span class="mono">(Δx, Δy, v)</span>. Watch the live Flap-vs-Coast Q-advantage bar below the ground—it coasts
+            ~88% of frames and taps flap strictly in the lower safe band (<span class="mono">Δy &gt; +7 px</span>).
+          </p>
+          <div class="telemetry">
+            <div class="stat-box"><div class="k">Current Pipes</div><div class="v" id="st-score">0</div></div>
+            <div class="stat-box"><div class="k">Best This Session</div><div class="v" id="st-best">0</div></div>
+            <div class="stat-box"><div class="k">Height Δy = y − gap</div><div class="v" id="st-dy">0 px</div></div>
+            <div class="stat-box"><div class="k">Q(Flap) − Q(Coast)</div><div class="v" id="st-adv">0.000</div></div>
+          </div>
+          <div class="stat-box" style="margin-top:10px;">
+            <div class="k">Why Naive RL Fails Here</div>
+            <p style="font-size:13px; color:var(--muted); margin-top:4px;">
+              A single flap rises <strong>45 px</strong> over 9 frames, while clearance above gap center is only
+              <strong>38 px</strong>. Try <em>Play Yourself</em> and flap at the gap center—you will immediately hit the top pipe!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTERACTIVE FIRST-PRINCIPLES PHYSICS LAB -->
+    <section id="physics-lab">
+      <h2>2. First-Principles Physics Lab</h2>
+      <p class="sec-sub">Drag the flap height slider to see why naive shaping bribes the bird into a ceiling crash—and why steep drops motivate 4D lookahead.</p>
+      <div class="card">
+        <div class="btn-row">
+          <button class="lab-btn active" data-mode="arc">A. The 45 px Flap Trap</button>
+          <button class="lab-btn" data-mode="shape">B. Why Naive Shaping Fails</button>
+          <button class="lab-btn" data-mode="look">C. Steep-Drop Lookahead</button>
+        </div>
+        <canvas id="lab-canvas" style="width:100%; height:265px;"></canvas>
+        <div class="phys-controls">
+          <div>
+            <div class="slider-head">
+              <span style="color:var(--muted)">Flap height <span class="mono">Δy = y − gap</span></span>
+              <span id="lab-dy-val" class="mono" style="font-weight:700">0 px</span>
+            </div>
+            <input id="lab-dy" type="range" min="-35" max="38" value="0" />
+            <div id="lab-g2-wrap" style="display:none; margin-top:10px;">
+              <div class="slider-head">
+                <span style="color:var(--muted)">Next pipe drop <span class="mono">g₂ − g₁</span></span>
+                <span id="lab-g2-val" class="mono" style="font-weight:700">+180 px</span>
+              </div>
+              <input id="lab-g2" type="range" min="0" max="200" value="180" step="5" />
+            </div>
+          </div>
+          <div class="stat-box">
+            <div id="lab-badge" style="font-size:12.5px; font-weight:700; margin-bottom:4px;"></div>
+            <p id="lab-msg" style="font-size:13px; color:var(--muted);"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: 10-SEED BENCHMARK TABLE -->
+    <section id="results">
+      <h2>3. Locked 10-Seed Benchmark (All Numbers Auto-Generated)</h2>
+      <p class="sec-sub">
+        20 unseen standard levels (Cap 59) + 20 unseen endurance levels (Cap 299). Every Tile-Coded gain over Tabular Q is significant at <span class="mono">p &lt; 0.001</span> (Cohen's <span class="mono">d = +2.31 to +3.51</span>).
+      </p>
+      <div class="card scroll-x">
+        <table>
+          <thead>
+            <tr>
+              <th>Act</th><th>Configuration</th><th class="num">Train Eps</th>
+              <th class="num">Pipes (Cap 59)</th><th class="num">Cap Hits</th>
+              <th class="num">Endurance (Cap 299)</th><th class="num">Wall Margin</th>
+            </tr>
+          </thead>
+          <tbody id="summary-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 4: PUBLICATION FIGURES -->
+    <section id="figures">
+      <h2>4. Visual Story: From Failure to Mastery</h2>
+      <p class="sec-sub">Every figure is generated directly from <code>results/runs_full.json</code> and saved seed-0 checkpoints.</p>
+      <div class="fig-grid">
+        <div class="fig-card">
+          <img src="figures/fig2_ladder.png" alt="3-Act Result Ladder" />
+          <div class="fig-cap"><strong>Figure 2 — The 3-Act Result Ladder:</strong> Individual 10-seed points, mean ± 95% CI, and the 299-pipe endurance stress test breaking the 59-pipe cap.</div>
+        </div>
+        <div class="fig-card">
+          <img src="figures/fig3_brain_maps.png" alt="Policy Brain Maps and Learning Speed" />
+          <div class="fig-cap"><strong>Figure 3 — Seeing Inside the Agent's Brain:</strong> Learned greedy policy in (Δy, v) space discovering the exact Δy = +7 px physics boundary, plus 10-seed learning speed curves.</div>
+        </div>
+        <div class="fig-card">
+          <img src="figures/fig4_evolution_safety.png" alt="Evolution Trail and Safety Margins" />
+          <div class="fig-cap"><strong>Figure 4 — Growing Up on the Same Unseen Level:</strong> Episode 10 (ceiling crash) → Episode 200 → Episode 2,000 smooth pipe surfing, alongside mean pipe-wall safety clearance.</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <strong>Physics Beats Hacks</strong> · Brian Porter, Vinayaka Hegde, Sanjana Sasmal, Preston Huynh (CS 654 RL) ·
+      MIT License · <a href="https://github.com/v1nayh3g/flappy-rl-first-principles">Source Code</a> ·
+      <a href="https://huggingface.co/v1nayh3g/flappy-rl-first-principles">Hugging Face Hub</a>
+    </footer>
+  </div>
+
+  <script>
+    // ---------------- 1. LIVE REAL TILE-CODED FLAPPY BIRD ENGINE ----------------
+    const W = 288, H = 400, BIRD_X = 60, BIRD_R = 12;
+    const GRAVITY = 1.0, FLAP_VEL = -9.0, MAX_VEL = 10.0;
+    const PIPE_W = 52, GAP = 100, PIPE_SPEED = 3, PIPE_SPACING = 150;
+    const SAFE_HALF = GAP / 2 - BIRD_R; // 38
+
+    let policy = null;
+    let ctrlMode = 'ai'; // 'ai' | 'heur' | 'human'
+    let humanFlapQueued = false;
+    let bestScore = 0;
+
+    let birdY, birdVel, pipes, score, trail, lastAdv = 0;
+
+    function resetGame() {
+      birdY = H / 2;
+      birdVel = 0;
+      pipes = [0, 1, 2].map(i => [W + i * PIPE_SPACING, 100 + Math.random() * 200]);
+      score = 0;
+      trail = [];
+      lastAdv = 0;
+    }
+
+    function nextPipes() {
+      return (pipes[0][0] + PIPE_W >= BIRD_X - BIRD_R) ? [pipes[0], pipes[1]] : [pipes[1], pipes[2]];
+    }
+
+    function tileQ(obs) {
+      if (!policy) return [0, 0];
+      const [by, vel, dx, gy] = obs;
+      const x0 = Math.max(-12, Math.min(150, dx));
+      const x1 = Math.max(-150, Math.min(150, by - gy));
+      const x2 = Math.max(-9, Math.min(10, vel));
+      const u0 = (x0 + 12) * (6 / 162);
+      const u1 = (x1 + 150) * (10 / 300);
+      const u2 = (x2 + 9) * (6 / 19);
+      const w = policy.w, off = policy.n_tiles;
+      let q0 = 0, q1 = 0;
+      for (let t = 0; t < 8; t++) {
+        const c0 = Math.min(6, Math.floor(u0 + t / 8));
+        const c1 = Math.min(10, Math.floor(u1 + (3 * t) / 8));
+        const c2 = Math.min(6, Math.floor(u2 + (5 * t) / 8));
+        const idx = t * 539 + c0 * 77 + c1 * 7 + c2;
+        q0 += w[idx];
+        q1 += w[idx + off];
+      }
+      return [q0, q1];
+    }
+
+    function stepGame() {
+      const [nxt, after] = nextPipes();
+      const obs = [birdY, birdVel, nxt[0] + PIPE_W - BIRD_X, nxt[1], after[1]];
+      let action = 0;
+      if (ctrlMode === 'ai' && policy) {
+        const [q0, q1] = tileQ(obs);
+        lastAdv = q1 - q0;
+        action = q1 > q0 ? 1 : 0;
+      } else if (ctrlMode === 'heur') {
+        action = birdY > nxt[1] + 15 ? 1 : 0;
+        lastAdv = action ? 0.8 : -0.8;
+      } else {
+        action = humanFlapQueued ? 1 : 0;
+        humanFlapQueued = false;
+        const [q0, q1] = policy ? tileQ(obs) : [0, 0];
+        lastAdv = q1 - q0;
+      }
+
+      birdVel = action === 1 ? FLAP_VEL : Math.min(birdVel + GRAVITY, MAX_VEL);
+      birdY += birdVel;
+      trail.push([birdY, action]);
+      if (trail.length > 26) trail.shift();
+
+      for (const p of pipes) {
+        const prevR = p[0] + PIPE_W;
+        p[0] -= PIPE_SPEED;
+        if (prevR >= BIRD_X - BIRD_R && BIRD_X - BIRD_R > p[0] + PIPE_W) score += 1;
+      }
+      if (pipes[0][0] + PIPE_W < 0) {
+        pipes.shift();
+        pipes.push([pipes[pipes.length - 1][0] + PIPE_SPACING, 100 + Math.random() * 200]);
+      }
+
+      const crashed = (birdY + BIRD_R >= H || birdY - BIRD_R <= 0) ||
+        pipes.some(([x, gy]) => x - BIRD_R < BIRD_X && BIRD_X < x + PIPE_W + BIRD_R && Math.abs(birdY - gy) > SAFE_HALF);
+
+      if (score > bestScore) bestScore = score;
+      if (crashed) resetGame();
+    }
+
+    const gCanvas = document.getElementById('game-canvas');
+    const gCtx = gCanvas.getContext('2d');
+
+    function drawGame() {
+      gCtx.fillStyle = '#142036';
+      gCtx.fillRect(0, 0, W, H);
+      const [nxt] = nextPipes();
+
+      // Safe corridor band
+      gCtx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      gCtx.fillRect(0, nxt[1] - SAFE_HALF, W, 2 * SAFE_HALF);
+      gCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      gCtx.beginPath(); gCtx.moveTo(0, nxt[1]); gCtx.lineTo(W, nxt[1]); gCtx.stroke();
+
+      // Pipes
+      for (const [x, gy] of pipes) {
+        gCtx.fillStyle = '#22a55f';
+        gCtx.strokeStyle = '#14532d';
+        gCtx.lineWidth = 2;
+        gCtx.fillRect(x, 0, PIPE_W, gy - GAP / 2);
+        gCtx.strokeRect(x, 0, PIPE_W, gy - GAP / 2);
+        gCtx.fillRect(x, gy + GAP / 2, PIPE_W, H - (gy + GAP / 2));
+        gCtx.strokeRect(x, gy + GAP / 2, PIPE_W, H - (gy + GAP / 2));
+      }
+
+      // Ghost trail
+      for (let i = 0; i < trail.length; i++) {
+        const tx = BIRD_X - (trail.length - 1 - i) * PIPE_SPEED;
+        if (tx > 0) {
+          gCtx.fillStyle = trail[i][1] ? '#f59e0b' : '#38bdf8';
+          gCtx.beginPath();
+          gCtx.arc(tx, trail[i][0], trail[i][1] ? 3.5 : 2, 0, Math.PI * 2);
+          gCtx.fill();
+        }
+      }
+
+      // Bird
+      gCtx.fillStyle = '#facc15';
+      gCtx.strokeStyle = '#854d0e';
+      gCtx.lineWidth = 2;
+      gCtx.beginPath(); gCtx.arc(BIRD_X, birdY, BIRD_R, 0, Math.PI * 2); gCtx.fill(); gCtx.stroke();
+
+      // HUD bar
+      gCtx.fillStyle = '#0f172a';
+      gCtx.fillRect(0, H, W, 52);
+      gCtx.strokeStyle = '#334155';
+      gCtx.beginPath(); gCtx.moveTo(0, H); gCtx.lineTo(W, H); gCtx.stroke();
+
+      const lbl = ctrlMode === 'ai' ? 'Tile SARSA(λ) 3D' : (ctrlMode === 'heur' ? 'Heuristic' : 'Human');
+      gCtx.fillStyle = '#f1f5f9';
+      gCtx.font = 'bold 12px ui-monospace, monospace';
+      gCtx.fillText(`${lbl}  |  Pipes: ${score}`, 10, H + 19);
+
+      const advNorm = Math.max(-1, Math.min(1, lastAdv / 1.5));
+      const bx = 10, by = H + 30, bw = 140, bh = 12, mid = bx + bw / 2;
+      gCtx.fillStyle = '#1e293b'; gCtx.fillRect(bx, by, bw, bh);
+      const barW = Math.abs(advNorm) * (bw / 2);
+      gCtx.fillStyle = advNorm >= 0 ? '#f59e0b' : '#38bdf8';
+      gCtx.fillRect(advNorm >= 0 ? mid : mid - barW, by, barW, bh);
+      gCtx.strokeStyle = '#e2e8f0'; gCtx.lineWidth = 1;
+      gCtx.beginPath(); gCtx.moveTo(mid, by - 1); gCtx.lineTo(mid, by + bh + 1); gCtx.stroke();
+
+      const dy = Math.round(birdY - nxt[1]);
+      gCtx.fillStyle = advNorm > 0 ? '#f59e0b' : '#38bdf8';
+      gCtx.fillText(`${advNorm > 0 ? 'FLAP ' : 'COAST'} dy=${dy >= 0 ? '+' : ''}${dy}`, 158, H + 40);
+
+      document.getElementById('st-score').textContent = score;
+      document.getElementById('st-best').textContent = bestScore;
+      document.getElementById('st-dy').textContent = `${dy >= 0 ? '+' : ''}${dy} px`;
+      document.getElementById('st-adv').textContent = `${lastAdv >= 0 ? '+' : ''}${lastAdv.toFixed(3)}`;
+    }
+
+    resetGame();
+    let lastTick = 0;
+    function loop(ts) {
+      if (ts - lastTick >= 33) { stepGame(); drawGame(); lastTick = ts; }
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    function setCtrl(m) {
+      ctrlMode = m; bestScore = 0; resetGame();
+      ['ai', 'heur', 'human'].forEach(k => document.getElementById('ctrl-' + k).classList.toggle('active', k === m));
+    }
+    document.getElementById('ctrl-ai').onclick = () => setCtrl('ai');
+    document.getElementById('ctrl-heur').onclick = () => setCtrl('heur');
+    document.getElementById('ctrl-human').onclick = () => setCtrl('human');
+    document.getElementById('ctrl-reset').onclick = () => resetGame();
+    gCanvas.addEventListener('pointerdown', () => { if (ctrlMode === 'human') humanFlapQueued = true; });
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' && ctrlMode === 'human') { e.preventDefault(); humanFlapQueued = true; }
+    });
+
+    // ---------------- 2. FIRST-PRINCIPLES PHYSICS LAB ----------------
+    let labMode = 'arc';
+    const labCanvas = document.getElementById('lab-canvas');
+    const labCtx = labCanvas.getContext('2d');
+    const labDy = document.getElementById('lab-dy');
+    const labG2 = document.getElementById('lab-g2');
+
+    function simFlap(y0, n = 18) {
+      let y = y0, v = FLAP_VEL, pts = [[0, y]];
+      for (let f = 1; f <= n; f++) { y += v; pts.push([f * PIPE_SPEED, y]); v = Math.min(v + GRAVITY, MAX_VEL); }
+      return pts;
+    }
+    function simCoast(y0, n = 25) {
+      let y = y0, v = 0, pts = [[0, y]];
+      for (let f = 1; f <= n; f++) { v = Math.min(v + GRAVITY, MAX_VEL); y += v; pts.push([f * PIPE_SPEED, y]); }
+      return pts;
+    }
+
+    function drawLab() {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = labCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      labCanvas.width = rect.width * dpr;
+      labCanvas.height = rect.height * dpr;
+      labCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const cw = rect.width, ch = rect.height;
+      labCtx.fillStyle = '#0f172a'; labCtx.fillRect(0, 0, cw, ch);
+
+      const dy = Number(labDy.value);
+      const g2s = Number(labG2.value);
+      document.getElementById('lab-dy-val').textContent = `${dy >= 0 ? '+' : ''}${dy} px`;
+      document.getElementById('lab-g2-val').textContent = `+${g2s} px`;
+
+      if (labMode === 'look') {
+        const sy = ch / 400, g1 = 100, g2 = Math.min(300, g1 + g2s);
+        const p1x = cw * 0.14, pw = PIPE_W * (cw / 340), sp = PIPE_SPACING * (cw / 340), p2x = p1x + sp, ex = p1x + pw;
+        [[p1x, g1], [p2x, g2]].forEach(([px, g]) => {
+          labCtx.fillStyle = '#15803d'; labCtx.strokeStyle = '#22c55e'; labCtx.lineWidth = 1.5;
+          labCtx.fillRect(px, 0, pw, (g - 50) * sy); labCtx.strokeRect(px, 0, pw, (g - 50) * sy);
+          labCtx.fillRect(px, (g + 50) * sy, pw, ch - (g + 50) * sy); labCtx.strokeRect(px, (g + 50) * sy, pw, ch - (g + 50) * sy);
+        });
+        const y0 = g1 + dy, fc = simCoast(y0, 25), ff = simFlap(y0, 25), xStep = (p2x - ex) / 25;
+        const ok = ff[25][1] >= g2 - SAFE_HALF;
+        labCtx.strokeStyle = '#10b981'; labCtx.lineWidth = 2.5; labCtx.beginPath();
+        fc.forEach((p, i) => i ? labCtx.lineTo(ex + i * xStep, p[1] * sy) : labCtx.moveTo(ex, p[1] * sy)); labCtx.stroke();
+        labCtx.strokeStyle = ok ? '#38bdf8' : '#ef4444'; labCtx.setLineDash([5, 3]); labCtx.beginPath();
+        ff.forEach((p, i) => i ? labCtx.lineTo(ex + i * xStep, p[1] * sy) : labCtx.moveTo(ex, p[1] * sy)); labCtx.stroke();
+        labCtx.setLineDash([]);
+        labCtx.fillStyle = '#facc15'; labCtx.beginPath(); labCtx.arc(ex, y0 * sy, 7, 0, Math.PI * 2); labCtx.fill();
+        document.getElementById('lab-badge').style.color = ok ? '#10b981' : '#ef4444';
+        document.getElementById('lab-badge').textContent = ok ? '● REACHABLE EITHER WAY' : '● LOOKAHEAD REQUIRED';
+        document.getElementById('lab-msg').textContent = ok
+          ? `Drop of ${g2 - g1}px is reachable even after an exit flap. Slide past +140px to trigger the steep-drop trap.`
+          : `Flapping at Pipe 1 exit wastes 9 frames moving up—you arrive ${Math.round((g2 - SAFE_HALF) - ff[25][1])}px too high for Pipe 2!`;
+        return;
+      }
+
+      const sc = ch / 176, cy = ch * 0.52, toY = d => cy + d * sc;
+      const pL = cw * 0.24, pW = PIPE_W * sc * 2.1, bX = pL + pW * 0.22;
+      if (labMode === 'shape') {
+        for (let py = 0; py < ch; py += 2) {
+          const r = 0.1 * Math.max(0, 1 - Math.abs((py - cy) / sc) / GAP);
+          if (r > 0) { labCtx.fillStyle = `rgba(245,158,11,${(r * 3.0).toFixed(3)})`; labCtx.fillRect(0, py, cw, 2); }
+        }
+      }
+      labCtx.fillStyle = '#15803d'; labCtx.strokeStyle = '#22c55e'; labCtx.lineWidth = 1.5;
+      labCtx.fillRect(pL, 0, pW, toY(-50)); labCtx.strokeRect(pL, 0, pW, toY(-50));
+      labCtx.fillRect(pL, toY(50), pW, ch - toY(50)); labCtx.strokeRect(pL, toY(50), pW, ch - toY(50));
+      labCtx.fillStyle = 'rgba(16,185,129,0.16)'; labCtx.fillRect(pL, toY(7), pW, toY(38) - toY(7));
+      labCtx.fillStyle = 'rgba(239,68,68,0.13)'; labCtx.fillRect(pL, toY(-38), pW, toY(7) - toY(-38));
+
+      labCtx.setLineDash([4, 4]);
+      labCtx.strokeStyle = '#94a3b8'; labCtx.beginPath(); labCtx.moveTo(12, toY(0)); labCtx.lineTo(cw - 12, toY(0)); labCtx.stroke();
+      labCtx.strokeStyle = '#ef4444'; labCtx.beginPath(); labCtx.moveTo(pL - 16, toY(-38)); labCtx.lineTo(pL + pW + 16, toY(-38)); labCtx.stroke();
+      labCtx.strokeStyle = '#10b981'; labCtx.beginPath(); labCtx.moveTo(pL - 16, toY(7)); labCtx.lineTo(pL + pW + 16, toY(7)); labCtx.stroke();
+      labCtx.setLineDash([]);
+
+      labCtx.font = '11px ui-monospace, monospace';
+      labCtx.fillStyle = '#ef4444'; labCtx.fillText('-38px ceiling', 12, toY(-38) - 4);
+      labCtx.fillStyle = '#94a3b8'; labCtx.fillText('  0px center', 12, toY(0) - 4);
+      labCtx.fillStyle = '#10b981'; labCtx.fillText(' +7px safe line', 12, toY(7) + 12);
+
+      const pts = simFlap(dy, 16), xs = (pW / PIPE_W) * 1.15, apex = dy - 45, crash = apex < -SAFE_HALF;
+      labCtx.strokeStyle = crash ? '#ef4444' : '#10b981'; labCtx.lineWidth = 2.6; labCtx.beginPath();
+      pts.forEach((p, i) => i ? labCtx.lineTo(bX + p[0] * xs, toY(p[1])) : labCtx.moveTo(bX, toY(p[1]))); labCtx.stroke();
+      labCtx.fillStyle = '#facc15'; labCtx.beginPath(); labCtx.arc(bX, toY(dy), BIRD_R * sc, 0, Math.PI * 2); labCtx.fill();
+
+      document.getElementById('lab-badge').style.color = crash ? '#ef4444' : '#10b981';
+      document.getElementById('lab-badge').textContent = crash ? `● TOP-PIPE CRASH (Apex Δy = ${apex}px)` : `● SAFE FLAP SWEET SPOT (Apex Δy = ${apex}px)`;
+      document.getElementById('lab-msg').textContent = crash
+        ? `A single flap rises 45px, exceeding the 38px clearance above center by ${Math.abs(apex) - 38}px. Naive shaping peaks right at Δy = 0!`
+        : `Apex clears the top pipe by ${38 + apex}px. The trained AI discovers this exact Δy > +7px boundary automatically.`;
+    }
+
+    document.querySelectorAll('.lab-btn').forEach(b => {
+      b.onclick = () => {
+        labMode = b.dataset.mode;
+        document.querySelectorAll('.lab-btn').forEach(x => x.classList.toggle('active', x === b));
+        document.getElementById('lab-g2-wrap').style.display = labMode === 'look' ? 'block' : 'none';
+        if (labMode === 'shape') labDy.value = 0;
+        drawLab();
+      };
+    });
+    labDy.oninput = drawLab;
+    labG2.oninput = drawLab;
+    window.addEventListener('resize', drawLab);
+    drawLab();
+
+    // ---------------- 3. LOAD REAL WEIGHTS & 10-SEED TABLE ----------------
+    fetch('tile_policy.json').then(r => r.json()).then(d => { policy = d; });
+    fetch('summary.json').then(r => r.json()).then(rows => {
+      const tb = document.getElementById('summary-body');
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        if (r.id === 'tile_sarsa_3d') tr.className = 'highlight';
+        tr.innerHTML = `
+          <td>Act ${r.act}</td>
+          <td><strong>${r.label}</strong></td>
+          <td class="num">${r.eps.toLocaleString()}</td>
+          <td class="num"><strong>${r.pipes.toFixed(2)}</strong></td>
+          <td class="num">${r.cap.toFixed(0)}%</td>
+          <td class="num"><strong>${r.endur.toFixed(1)}</strong></td>
+          <td class="num">${r.margin.toFixed(1)} px</td>`;
+        tb.appendChild(tr);
+      });
+    });
+  </script>
+</body>
+</html>
